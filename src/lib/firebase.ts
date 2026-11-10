@@ -11,13 +11,25 @@ import {
 } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 
+/**
+ * Curăță valorile lipite greșit în panoul Vercel / .env:
+ * spații, ghilimele, virgulă finală sau forma `apiKey: "..."` copiată direct din firebaseConfig.
+ */
+function env(v: string | undefined): string | undefined {
+  if (!v) return undefined;
+  let s = v.trim().replace(/,$/, '').trim();
+  s = s.replace(/^[A-Za-z]+\s*:\s*/, ''); // "apiKey: ..."
+  s = s.replace(/^["'`]+|["'`]+$/g, '').trim();
+  return s || undefined;
+}
+
 const config = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  apiKey: env(import.meta.env.VITE_FIREBASE_API_KEY),
+  authDomain: env(import.meta.env.VITE_FIREBASE_AUTH_DOMAIN),
+  projectId: env(import.meta.env.VITE_FIREBASE_PROJECT_ID),
+  storageBucket: env(import.meta.env.VITE_FIREBASE_STORAGE_BUCKET),
+  messagingSenderId: env(import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID),
+  appId: env(import.meta.env.VITE_FIREBASE_APP_ID),
 };
 
 export const firebaseConfigured = Boolean(config.apiKey && config.projectId && config.appId);
