@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { getRemember, signInWithGoogle } from '../lib/firebase';
+import { useEffect, useState } from 'react';
+import { getRemember, redirectError, signInWithGoogle } from '../lib/firebase';
 
 const ERRORS: Record<string, string> = {
   'auth/popup-closed-by-user': 'Ai închis fereastra de autentificare.',
@@ -12,6 +12,11 @@ export function Login() {
   const [remember, setRemember] = useState(getRemember);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // dacă login-ul s-a făcut prin redirect și a eșuat, arătăm motivul
+  useEffect(() => {
+    redirectError().then((code) => code && setError(ERRORS[code] ?? `Nu am putut face autentificarea (${code}).`));
+  }, []);
 
   const go = async () => {
     setBusy(true);

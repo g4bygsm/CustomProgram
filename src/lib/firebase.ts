@@ -3,6 +3,7 @@ import {
   browserLocalPersistence,
   browserSessionPersistence,
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   setPersistence,
   signInWithPopup,
@@ -11,13 +12,27 @@ import {
 } from 'firebase/auth';
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore';
 
+const FIREBASE_AUTH_DOMAIN = 'customprogram-62f98.firebaseapp.com';
+
+/**
+ * Safari (și alte browsere cu protecție anti-tracking) blochează stocarea „third-party”,
+ * așa că login-ul trebuie să ruleze pe ACELAȘI domeniu cu aplicația. Pe Vercel, /__/auth/* e
+ * redirecționat (proxy) către Firebase din vercel.json. Pe localhost folosim domeniul Firebase direct.
+ */
+function authDomain(): string {
+  if (typeof window === 'undefined') return FIREBASE_AUTH_DOMAIN;
+  const host = window.location.host;
+  const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+  return local ? FIREBASE_AUTH_DOMAIN : host;
+}
+
 /**
  * Config-ul web Firebase NU este secret: e inclus în orice aplicație web Firebase și doar identifică proiectul.
  * Datele sunt protejate de login + regulile din firestore.rules.
  */
 const config = {
   apiKey: 'AIzaSyCS9Jbnh2pWTGShGIO0Ud3POZ3eRXIFHoc',
-  authDomain: 'customprogram-62f98.firebaseapp.com',
+  authDomain: authDomain(),
   projectId: 'customprogram-62f98',
   storageBucket: 'customprogram-62f98.firebasestorage.app',
   messagingSenderId: '202370452809',
@@ -62,6 +77,11 @@ export async function signInWithGoogle(remember: boolean) {
   await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
+  // Pe iPhone/iPad și când aplicația e instalată pe ecranul principal, popup-urile sunt nesigure → redirect.
+  if (preferRedirect()) {
+    await signInWithRedirect(auth, provider);
+    return;
+  }
   try {
     await signInWithPopup(auth, provider);
   } catch (e) {
@@ -71,6 +91,25 @@ export async function signInWithGoogle(remember: boolean) {
       return;
     }
     throw e;
+  }
+}
+
+function preferRedirect(): boolean {
+  const ua = navigator.userAgent;
+  const iOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone =
+    window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+  return iOS || standalone;
+}
+
+/** După revenirea din redirect: returnează codul erorii, dacă login-ul a eșuat. */
+export async function redirectError(): Promise<string | null> {
+  if (!auth) return null;
+  try {
+    await getRedirectResult(auth);
+    return null;
+  } catch (e) {
+    return (e as { code?: string }).code ?? 'unknown';
   }
 }
 
