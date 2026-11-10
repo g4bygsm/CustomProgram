@@ -59,7 +59,8 @@ function CloudApp({ user }: { user: User }) {
   const localCount = Object.keys(local.days).length;
   const showMigrate = loaded && !migrateDismissed && localCount > 0 && Object.keys(data.days).length === 0;
 
-  if (!loaded) return <Splash />;
+  if (!loaded && error) return <AccountError user={user} error={error} />;
+  if (!loaded) return <Splash user={user} />;
 
   return (
     <App
@@ -86,10 +87,60 @@ function CloudApp({ user }: { user: User }) {
   );
 }
 
-function Splash() {
+/** Ecran de încărcare. Dacă durează prea mult, oferă ieșirea din cont (să nu rămâi blocat). */
+function Splash({ user }: { user?: User }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!user) return;
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [user]);
   return (
     <div className="splash">
-      <img className="logo logo-lg pulse" src="/icon-192.png" alt="" />
+      <div className="splash-inner">
+        <img className="logo logo-lg pulse" src="/icon-192.png" alt="" />
+        {slow && user && (
+          <>
+            <p className="muted">Se încarcă greu… conectat ca {user.email}</p>
+            <button className="btn ghost sm" onClick={logout}>
+              Ieși din cont
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AccountError({ user, error }: { user: User; error: string }) {
+  const denied = /permission|insufficient|denied/i.test(error);
+  return (
+    <div className="login-page">
+      <div className="bg-glow" aria-hidden />
+      <div className="login card">
+        <img className="logo logo-lg" src="/icon-192.png" alt="" />
+        <h1>Acces refuzat</h1>
+        <div className="account account-box">
+          {user.photoURL ? (
+            <img src={user.photoURL} alt="" referrerPolicy="no-referrer" />
+          ) : (
+            <span className="avatar-fallback">{(user.displayName ?? user.email ?? '?')[0]}</span>
+          )}
+          <div>
+            <strong>{user.displayName ?? 'Cont Google'}</strong>
+            <span>{user.email}</span>
+          </div>
+        </div>
+        <p>
+          {denied
+            ? 'Baza de date a refuzat accesul pentru acest cont. Verifică regulile Firestore sau conectează-te cu alt cont.'
+            : 'Nu am putut încărca datele.'}
+        </p>
+        <button className="google-btn" onClick={logout}>
+          Ieși și alege alt cont
+        </button>
+        <div className="login-error">{error}</div>
+      </div>
     </div>
   );
 }
