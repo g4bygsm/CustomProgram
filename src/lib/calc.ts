@@ -140,12 +140,20 @@ export function monthStats(days: DayStats[], now: Date): MonthStats {
   return s;
 }
 
-/** Găsește intervalul deschis (pontaj activ), căutând în ultimele 2 zile. */
+/**
+ * Găsește intervalul deschis (pontaj activ), căutând în ultimele zile pontate până azi inclusiv.
+ * Zilele din viitor (ex. concediu planificat) se exclud ÎNAINTE de a limita căutarea,
+ * altfel ar ocupa toate locurile și pontajul de azi n-ar mai fi găsit.
+ */
 export function findOpenSession(data: AppData, now: Date): { iso: string; session: Session } | null {
-  const candidates = Object.keys(data.days).sort().reverse().slice(0, 5);
+  const today = toISO(now);
+  const candidates = Object.keys(data.days)
+    .filter((iso) => iso <= today)
+    .sort()
+    .reverse()
+    .slice(0, 5);
   for (const iso of candidates) {
-    if (iso > toISO(now)) continue;
-    const s = data.days[iso].sessions.find((x) => !x.end);
+    const s = sortSessions(data.days[iso].sessions ?? []).find((x) => !x.end);
     if (s) return { iso, session: s };
   }
   return null;

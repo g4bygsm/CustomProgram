@@ -59,11 +59,12 @@ export default function App({ data, saveDay: persistDay, saveSettings, replaceAl
       const rec = data.days[o.iso];
       // un interval de 0 minute (apăsare dublă accidentală) se elimină
       const zero = o.iso === iso && o.session.start === hhmm;
+      // închide intervalul deschis; alte intervale rămase deschise în aceeași zi sunt dubluri
+      // (pot exista doar ca urmare a unui bug vechi) și se elimină
+      const others = rec.sessions.filter((s) => s.id !== o.session.id && s.end);
       persistDay(o.iso, {
         ...rec,
-        sessions: zero
-          ? rec.sessions.filter((s) => s.id !== o.session.id)
-          : rec.sessions.map((s) => (s.id === o.session.id ? { ...s, end: hhmm } : s)),
+        sessions: zero ? others : [...others, { ...o.session, end: hhmm }],
       });
       setToast(zero ? 'Interval anulat' : `Depontat la ${hhmm}`);
     } else {
